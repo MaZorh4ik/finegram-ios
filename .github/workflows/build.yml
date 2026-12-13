@@ -1,0 +1,81 @@
+name: Finegram iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      direct_only:
+        description: Build for device testing before the relay configuration is provisioned
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finegram-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Verify Xcode and test routing
+        run: |
+          xcodebuild -version
+          test "$(xcodebuild -version | awk 'NR == 1 {print $2}')" = "$(jq -r '.xcode' versions.json)"
+          sources=submodules/TelegramCore/Sources/Network
+          xcrun swiftc "$sources/FinegramManifest.swift" "$sources/FinegramRouteSelection.swift" \
+            finegram/ci/RoutingChecks.swift -o "$RUNNER_TEMP/routing-checks"
+          "$RUNNER_TEMP/routing-checks"
+
+      - name: Generate configuration
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          FINEGRAM_BUNDLE_ID: ${{ vars.FINEGRAM_BUNDLE_ID }}
+          FINEGRAM_ROUTING_PUBLIC_KEY: ${{ vars.FINEGRAM_ROUTING_PUBLIC_KEY }}
+          FINEGRAM_ROUTING_MIRRORS: ${{ vars.FINEGRAM_ROUTING_MIRRORS }}
+          FINEGRAM_ROUTING_BOOTSTRAP: ${{ vars.FINEGRAM_ROUTING_BOOTSTRAP }}
+          FINEGRAM_DIRECT_ONLY: ${{ inputs.direct_only }}
+        run: |
+          umask 077
+          python3 finegram/ci/prepare_build.py "$RUNNER_TEMP/finegram-build.json"
+          "$RUNNER_TEMP/routing-checks" Telegram/Telegram-iOS/FinegramInfo.plist
+
+      - name: Fetch pinned submodules
+        run: git submodule update --init --recursive --jobs 4 --depth 1
+
+      - name: Build arm64 IPA
+        run: |
+          python3 -u build-system/Make/Make.py build \
+            --configurationPath="$RUNNER_TEMP/finegram-build.json" \
+            --xcodeManagedCodesigning \
+            --disableProvisioningProfiles \
+            --disableExtensions \
+            --buildNumber="$((100000 + GITHUB_RUN_NUMBER))" \
+            --configuration=release_arm64
+          mkdir -p dist
+          cp bazel-bin/Telegram/Telegram.ipa dist/Finegram-iOS.ipa
+          python3 finegram/ci/verify_ipa.py dist/Finegram-iOS.ipa
+          (cd dist && shasum -a 256 Finegram-iOS.ipa > SHA256SUMS.txt)
+
+      - name: Upload IPA and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Finegram-iOS-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Remove generated configuration
+        if: always()
+        run: rm -f "$RUNNER_TEMP/finegram-build.json"

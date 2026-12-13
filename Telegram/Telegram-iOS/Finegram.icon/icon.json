@@ -1,0 +1,30 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.03500,0.36000,0.28700,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Mark.png",
+          "name": "Finegram mark",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}
