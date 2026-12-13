@@ -7,6 +7,10 @@ on:
         description: Build for device testing before the relay configuration is provisioned
         type: boolean
         default: false
+      compile_only:
+        description: Verify the full build with placeholder Telegram credentials and skip artifact upload
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,8 +49,14 @@ jobs:
           FINEGRAM_ROUTING_MIRRORS: ${{ vars.FINEGRAM_ROUTING_MIRRORS }}
           FINEGRAM_ROUTING_BOOTSTRAP: ${{ vars.FINEGRAM_ROUTING_BOOTSTRAP }}
           FINEGRAM_DIRECT_ONLY: ${{ inputs.direct_only }}
+          FINEGRAM_COMPILE_ONLY: ${{ inputs.compile_only }}
         run: |
           umask 077
+          if [[ "$FINEGRAM_COMPILE_ONLY" == true ]]; then
+            export TELEGRAM_API_ID=2147483647
+            export TELEGRAM_API_HASH=00000000000000000000000000000000
+            export FINEGRAM_DIRECT_ONLY=true
+          fi
           python3 finegram/ci/prepare_build.py "$RUNNER_TEMP/finegram-build.json"
           "$RUNNER_TEMP/routing-checks" Telegram/Telegram-iOS/FinegramInfo.plist
 
@@ -68,6 +78,7 @@ jobs:
           (cd dist && shasum -a 256 Finegram-iOS.ipa > SHA256SUMS.txt)
 
       - name: Upload IPA and checksum
+        if: ${{ !inputs.compile_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Finegram-iOS-${{ github.run_number }}

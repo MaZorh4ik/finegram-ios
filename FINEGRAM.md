@@ -17,6 +17,8 @@ Finegram сначала пытается подключиться к Telegram н
 3. Для сборки с обходом задайте **Variables** из раздела [Развёртывание](finegram/server/README.md). Для пробного запуска при обычном доступе к Telegram выберите `direct_only`.
 4. Откройте **Actions → Finegram iOS → Run workflow**. После зелёного запуска скачайте **Artifacts → Finegram-iOS-…**. В ZIP находятся `Finegram-iOS.ipa` и контрольная сумма SHA‑256.
 
+Параметр `compile_only` запускает проверку компиляции с тестовыми данными, когда собственные секреты ещё не добавлены. В этом режиме GitHub не публикует IPA.
+
 Для Windows локальная проверка суммы выполняется в PowerShell командой `Get-FileHash .\Finegram-iOS.ipa -Algorithm SHA256`. Сборка использует arm64 и исключает расширения приложения. CI упаковывает IPA для переподписи без профиля Apple.
 
 ## Установка на iPhone с Windows
