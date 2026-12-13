@@ -60,8 +60,10 @@ jobs:
           python3 finegram/ci/prepare_build.py "$RUNNER_TEMP/finegram-build.json"
           "$RUNNER_TEMP/routing-checks" Telegram/Telegram-iOS/FinegramInfo.plist
 
-      - name: Fetch pinned submodules
-        run: git submodule update --init --recursive --jobs 4 --depth 1
+      - name: Fetch pinned submodules and prepare unsigned export
+        run: |
+          git submodule update --init --recursive --jobs 4 --depth 1
+          git -C build-system/bazel-rules/rules_apple apply "$GITHUB_WORKSPACE/finegram/ci/rules-apple-unsigned-ipa.patch"
 
       - name: Build arm64 IPA
         run: |
